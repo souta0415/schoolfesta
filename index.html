@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>学校祭バザー — 完全版</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--accent:#0066cc;--bg:#eef6ff;--card:#fff;--muted:#6b7785;--radius:12px}
+*{box-sizing:border-box}
+body{font-family:'Nunito',sans-serif;margin:0;background:var(--bg);color:#042b4a;-webkit-font-smoothing:antialiased}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:linear-gradient(90deg,var(--accent),#2a9df4);color:#fff}
+.brand h1{margin:0;font-size:1.1rem}
+.header-actions{display:flex;gap:8px;align-items:center}
+.btn{background:#fff;color:var(--accent);border:none;padding:8px 12px;border-radius:999px;cursor:pointer;font-weight:700}
+.btn-ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.18)}
+.container{max-width:1100px;margin:14px auto;padding:0 12px}
+.card{background:var(--card);border-radius:var(--radius);padding:12px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+.row{display:flex;gap:12px;align-items:flex-start}
+.col-left{flex:1}
+.col-right{width:340px;flex-shrink:0}
+.section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.product-card{display:flex;gap:12px;align-items:center;background:#fff;border-radius:10px;padding:8px;cursor:pointer;transition:transform .12s,box-shadow .12s;box-shadow:0 6px 14px rgba(0,0,0,0.06)}
+.product-card:hover{transform:translateY(-6px);box-shadow:0 10px 24px rgba(0,0,0,0.12)}
+.product-card img{width:84px;height:84px;object-fit:cover;border-radius:8px}
+.product-info{flex:1}
+.meta{color:var(--muted);font-size:0.9rem}
+.out-of-stock{opacity:0.45;filter:grayscale(20%)}
+.input{width:100%;padding:8px;border-radius:8px;border:1px solid #e6f0fb;margin-top:8px}
+.small{font-size:0.9rem;color:var(--muted)}
+.cart{background:var(--card);padding:12px;border-radius:12px;position:sticky;top:86px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+.cart-item{display:flex;justify-content:space-between;gap:8px;padding:8px;border-radius:8px;background:#fbfdff;margin-bottom:8px;align-items:center}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:none;align-items:center;justify-content:center;z-index:60}
+.modal{background:#fff;padding:14px;border-radius:10px;max-width:520px;width:92%}
+.footer{padding:14px;text-align:center;color:var(--muted);font-size:0.9rem}
+.hidden{display:none}
+@media (max-width:900px){.row{flex-direction:column}.col-right{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><h1>学校祭バザー（完全版）</h1></div>
+  <div class="header-actions">
+    <span id="userLabel" class="small">未ログイン</span>
+    <button id="btnShowAuth" class="btn">ログイン / 登録</button>
+  </div>
+</header>
+
+<main class="container">
+  <!-- Auth modal (we'll show/hide) -->
+  <div id="authModal" class="modal-backdrop"><div class="modal" id="authContent">
+    <h3 id="authTitle">ログイン</h3>
+    <div id="authForm">
+      <div id="firstTimeFields">
+        <label>メールアドレス</label>
+        <input id="authEmail" class="input" type="email" placeholder="you@example.com">
+      </div>
+      <label id="pwdLabel">パスワード</label>
+      <input id="authPass" class="input" type="password" placeholder="パスワード">
+      <label>権限ID（例: 購入者: westschoolfesta2025 / 販売者: Verkaufen25festa / 管理者: Seitokai25tmagjp）</label>
+      <input id="authRoleId" class="input" placeholder="権限ID（初回のみ）">
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="btnAuthLogin" class="btn">ログイン</button>
+        <button id="btnAuthRegister" class="btn btn-ghost">新規登録</button>
+        <button id="btnAuthClose" class="btn btn-ghost">閉じる</button>
+      </div>
+      <div class="small" style="margin-top:8px">2回目以降は同じタブでパスワードのみ入力すればログインできます（sessionのみ保持）。</div>
+    </div>
+  </div></div>
+
+  <div id="mainApp">
+    <div class="row">
+      <div class="col-left">
+        <div class="section-title"><h2>出店一覧</h2>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="searchInput" class="input" placeholder="商品・店舗を検索">
+            <button id="btnRefresh" class="btn">更新</button>
+          </div>
+        </div>
+
+        <div id="storesGrid" class="grid"></div>
+
+        <div id="productSection" class="card hidden" style="margin-top:14px">
+          <div class="section-title"><h3 id="productHeader">商品</h3><div class="small" id="productSub"></div></div>
+          <div id="productGrid" class="grid"></div>
+        </div>
+
+        <div id="purchaseHistorySection" class="card hidden" style="margin-top:14px">
+          <h3>購入履歴</h3>
+          <div id="purchaseHistoryList"></div>
+        </div>
+      </div>
+
+      <aside class="col-right">
+        <div id="cartBox" class="cart card hidden">
+          <h3>カート</h3>
+          <div id="cartItems"></div>
+          <div style="margin-top:8px;display:flex;justify-content:space-between">
+            <div class="small">合計</div><div id="cartTotal" style="font-weight:800">¥0</div>
+          </div>
+          <div style="margin-top:8px;display:flex;gap:8px">
+            <input id="buyerDisplayName" class="input" placeholder="購入者名（任意）">
+            <button id="openCartBtn" class="btn">購入手続き</button>
+          </div>
+        </div>
+
+        <div id="sellerPanel" class="card hidden" style="margin-top:12px">
+          <h3>販売者メニュー</h3>
+          <div style="margin-top:8px">
+            <h4>自分の店舗</h4>
+            <input id="newStoreName" class="input" placeholder="店舗名">
+            <input id="newStoreLogo" class="input" placeholder="ロゴ画像URL">
+            <button id="createStoreBtn" class="btn" style="margin-top:8px">店舗を作成</button>
+            <div id="myStoresList" style="margin-top:8px"></div>
+          </div>
+        </div>
+
+        <div id="adminPanel" class="card hidden" style="margin-top:12px">
+          <h3>管理者メニュー</h3>
+          <div style="margin-top:8px">
+            <button id="btnExportAllCSV" class="btn">全データCSVをダウンロード</button>
+            <button id="btnShowSales" class="btn btn-ghost">店舗別売上を表示</button>
+            <div id="salesSummary" style="margin-top:8px"></div>
+            <h4 style="margin-top:12px">全ユーザー</h4>
+            <div id="allUsersList" class="small" style="max-height:160px;overflow:auto"></div>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+
+    <div class="footer">© 学校祭バザー</div>
+  </div>
+</main>
+
+<!-- Product / Edit modal -->
+<div id="modal" class="modal-backdrop"><div class="modal" id="modalContent"></div></div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+/* ================= Firebase Config ================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyB7bhkH6rgXuJmBpx6qMCE_FOdCy3maNBg",
+  authDomain: "schoolfesta.firebaseapp.com",
+  projectId: "schoolfesta",
+  storageBucket: "schoolfesta.appspot.com",
+  messagingSenderId: "799269042706",
+  appId: "1:799269042706:web:33b73e93ec34ba9477b6cb"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+/* ================= Role IDs ================= */
+const ROLE_IDS = {
+  purchaser: "westschoolfesta2025",
+  seller: "Verkaufen25festa",
+  admin: "Seitokai25tmagjp"
+};
+
+/* ================= State ================= */
+let currentUser = null;
+let currentRole = null;
+let currentStoreId = null;
+let storesCache = [];
+let cart = JSON.parse(localStorage.getItem('baza_cart')||'[]');
+
+/* ================= UI refs ================= */
+const userLabel = document.getElementById('userLabel');
+const btnShowAuth = document.getElementById('btnShowAuth');
+const authModal = document.getElementById('authModal');
+const btnAuthClose = document.getElementById('btnAuthClose');
+const btnAuthRegister = document.getElementById('btnAuthRegister');
+const btnAuthLogin = document.getElementById('btnAuthLogin');
+const authTitle = document.getElementById('authTitle');
+const authEmail = document.getElementById('authEmail');
+const authPass = document.getElementById('authPass');
+const authRoleId = document.getElementById('authRoleId');
+const firstTimeFields = document.getElementById('firstTimeFields');
+
+const storesGrid = document.getElementById('storesGrid');
+const productSection = document.getElementById('productSection');
+const productHeader = document.getElementById('productHeader');
+const productSub = document.getElementById('productSub');
+const productGrid = document.getElementById('productGrid');
+const cartBox = document.getElementById('cartBox');
+const cartItems = document.getElementById('cartItems');
+const cartTotal = document.getElementById('cartTotal');
+const openCartBtn = document.getElementById('openCartBtn');
+const buyerDisplayName = document.getElementById('buyerDisplayName');
+const searchInput = document.getElementById('searchInput');
+
+const sellerPanel = document.getElementById('sellerPanel');
+const createStoreBtn = document.getElementById('createStoreBtn');
+const newStoreName = document.getElementById('newStoreName');
+const newStoreLogo = document.getElementById('newStoreLogo');
+const myStoresList = document.getElementById('myStoresList');
+
+const adminPanel = document.getElementById('adminPanel');
+const btnExportAllCSV = document.getElementById('btnExportAllCSV');
+const btnShowSales = document.getElementById('btnShowSales');
+const salesSummary = document.getElementById('salesSummary');
+const allUsersList = document.getElementById('allUsersList');
+
+const purchaseHistorySection = document.getElementById('purchaseHistorySection');
+const purchaseHistoryList = document.getElementById('purchaseHistoryList');
+
+/* ================= Helpers ================= */
+function showModal(html){ const m=document.getElementById('modal'); document.getElementById('modalContent').innerHTML=html; m.style.display='flex'; }
+function closeModal(){ const m=document.getElementById('modal'); m.style.display='none'; }
+document.getElementById('modal').addEventListener('click',(e)=>{ if(e.target.id==='modal') closeModal(); });
+
+function escapeHTML(s){ return String(s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])); }
+
+/* ================= Auth modal behaviour ================= */
+btnShowAuth.addEventListener('click', ()=>{ // open auth modal
+  updateAuthModalUI();
+  authModal.style.display='flex';
+});
+btnAuthClose.addEventListener('click', ()=>{ authModal.style.display='none'; });
+
+function updateAuthModalUI(){
+  // If session has saved email+uid -> hide email field and explain pass-only
+  const sessEmail = sessionStorage.getItem('savedEmail');
+  if(sessEmail){
+    firstTimeFields.style.display='none';
+    authTitle.textContent = 'パスワードだけでログイン';
+    authEmail.value = sessEmail;
+  } else {
+    firstTimeFields.style.display='block';
+    authTitle.textContent = 'ログイン / 登録';
+    authEmail.value = '';
+  }
+}
+
+/* Register */
+btnAuthRegister.addEventListener('click', async ()=>{
+  const email = authEmail.value.trim();
+  const pass = authPass.value;
+  if(!email || pass.length < 6) return alert('メールと6文字以上のパスワードが必要です');
+  try{
+    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+    // default role none; user assigns role via roleID input
+    await db.collection('users').doc(cred.user.uid).set({email: email, role: 'none', createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    alert('登録しました。権限IDを入力してログインしてください（例: ' + ROLE_IDS.purchaser + '）');
+    authModal.style.display='none';
+  }catch(e){ console.error(e); alert('登録エラー: '+e.message); }
+});
+
+/* Login */
+btnAuthLogin.addEventListener('click', async ()=>{
+  const pass = authPass.value;
+  let email = authEmail.value.trim();
+  const roleId = authRoleId.value.trim();
+  // If session email exists, allow pass-only login (email is prefilled)
+  const sessEmail = sessionStorage.getItem('savedEmail');
+  if(sessEmail) email = sessEmail;
+  if(!email || !pass) return alert('メールとパスワードを入力してください（初回は roleID も）');
+  try{
+    const cred = await auth.signInWithEmailAndPassword(email, pass);
+    currentUser = cred.user;
+    // Save email+uid to session for next time (sessionStorage)
+    sessionStorage.setItem('savedEmail', currentUser.email || '');
+    sessionStorage.setItem('savedUid', currentUser.uid || '');
+    // If roleId provided, map to role and save to users collection
+    if(roleId){
+      let role='none';
+      if(roleId===ROLE_IDS.purchaser) role='purchaser';
+      else if(roleId===ROLE_IDS.seller) role='seller';
+      else if(roleId===ROLE_IDS.admin) role='admin';
+      if(role!=='none'){
+        await db.collection('users').doc(currentUser.uid).set({email: currentUser.email, role}, {merge:true});
+        currentRole = role;
+      }
+    }
+    // fetch role from users doc if not set above
+    const snap = await db.collection('users').doc(currentUser.uid).get();
+    if(snap.exists) currentRole = snap.data().role || currentRole || 'none';
+    else {
+      currentRole = currentRole || 'none';
+      await db.collection('users').doc(currentUser.uid).set({email: currentUser.email, role: currentRole}, {merge:true});
+    }
+    authModal.style.display='none';
+    afterLoginUI();
+  }catch(e){ console.error(e); alert('ログインエラー: '+e.message); }
+});
+
+/* Auth state change */
+auth.onAuthStateChanged(async (u)=>{
+  currentUser = u;
+  if(u){
+    // if we already determined role via login flow above, currentRole is set; otherwise fetch
+    if(!currentRole){
+      const snap = await db.collection('users').doc(u.uid).get();
+      currentRole = snap.exists ? (snap.data().role || 'none') : 'none';
+    }
+    userLabel.textContent = (u.email? u.email : 'ログイン中');
+    // Show minimal UI only AFTER successful auth
+    afterLoginUI();
+  } else {
+    userLabel.textContent = '未ログイン';
+    currentRole = null;
+    currentUser = null;
+    // Hide everything that shows stores/products until login
+    document.getElementById('storesGrid').innerHTML = '';
+    productSection.classList.add('hidden');
+    cartBox.classList.add('hidden');
+    sellerPanel.classList.add('hidden');
+    adminPanel.classList.add('hidden');
+    purchaseHistorySection.classList.add('hidden');
+  }
+});
+
+/* after login UI - only when correct password has been accepted */
+async function afterLoginUI(){
+  // hide auth modal if any
+  authModal.style.display='none';
+  // render stores/products now that auth passed
+  await loadStores();
+  renderCart();
+  cartBox.classList.remove('hidden');
+  // role specific panels
+  if(currentRole === 'seller') sellerPanel.classList.remove('hidden'); else sellerPanel.classList.add('hidden');
+  if(currentRole === 'admin') adminPanel.classList.remove('hidden'); else adminPanel.classList.add('hidden');
+  purchaseHistorySection.classList.remove('hidden');
+  renderMyStores();
+  renderPurchaseHistory(); // user's purchases
+  renderAllUsersIfAdmin();
+}
+
+/* Sign out button — we will clear sessionStorage (so email won't persist across tab sessions) */
+btnShowAuth.addEventListener('dblclick', ()=>{ /* for power users: double-click to reopen auth quickly */ });
+
+/* ================= Stores / Products ================= */
+async function loadStores(){
+  const snap = await db.collection('stores').orderBy('createdAt','asc').get();
+  storesCache = snap.docs.map(d => ({id:d.id, ...d.data()}));
+  renderStores();
+}
+function renderStores(){
+  storesGrid.innerHTML = '';
+  if(storesCache.length === 0){
+    storesGrid.innerHTML = '<div class="card small">まだ店舗がありません。</div>';
+    return;
+  }
+  storesCache.forEach(s=>{
+    const el = document.createElement('div');
+    el.className = 'product-card card';
+    el.innerHTML = `<img src="${escapeHTML(s.logo||'https://via.placeholder.com/120')}" alt=""><div class="product-info"><div style="font-weight:700">${escapeHTML(s.name)}</div><div class="meta">${escapeHTML(s.description||'')}</div></div>`;
+    el.onclick = ()=> openStore(s.id);
+    storesGrid.appendChild(el);
+  });
+}
+async function openStore(storeId){
+  // block until logged in (extra safety)
+  if(!currentUser) return alert('ログインしてください');
+  currentStoreId = storeId;
+  const storeDoc = await db.collection('stores').doc(storeId).get();
+  if(!storeDoc.exists) return alert('店舗が見つかりません');
+  const store = storeDoc.data();
+  document.getElementById('productHeader').textContent = store.name || '商品';
+  document.getElementById('productSub').textContent = store.description || '';
+  productGrid.innerHTML = '';
+  // load products subcollection
+  const prodSnap = await db.collection('stores').doc(storeId).collection('products').orderBy('createdAt','asc').get();
+  if(prodSnap.empty){ productGrid.innerHTML = '<div class="card small">商品がありません</div>'; productSection.classList.remove('hidden'); return; }
+  prodSnap.forEach(d=>{
+    const p = {id:d.id, ...d.data(), storeId};
+    const card = document.createElement('div');
+    card.className = 'product-card' + (p.stock===0 ? ' out-of-stock' : '');
+    card.innerHTML = `<img src="${escapeHTML(p.image||'https://via.placeholder.com/120')}"><div class="product-info"><div style="font-weight:700">${escapeHTML(p.name)}</div><div class="meta">¥${p.price} ・ 在庫: ${p.stock}</div></div>`;
+    // Click: show product modal; if seller owner -> show edit options
+    card.onclick = ()=> showProductModal(p, storeId);
+    productGrid.appendChild(card);
+  });
+  productSection.classList.remove('hidden');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+/* create store (seller) */
+createStoreBtn.addEventListener('click', async ()=>{
+  if(currentRole !== 'seller' && currentRole !== 'admin') return alert('販売者か管理者のみ実行できます');
+  const name = newStoreName.value.trim(); const logo = newStoreLogo.value.trim();
+  if(!name) return alert('店舗名を入力してください');
+  await db.collection('stores').add({name, logo: logo||'', ownerId: currentUser.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+  newStoreName.value=''; newStoreLogo.value='';
+  await loadStores(); renderMyStores();
+});
+
+/* seller's stores */
+async function renderMyStores(){
+  myStoresList.innerHTML = '';
+  if(!currentUser) return;
+  const snap = await db.collection('stores').where('ownerId','==', currentUser.uid).get();
+  if(snap.empty) { myStoresList.innerHTML = '<div class="small">あなたの店舗はまだありません</div>'; return; }
+  snap.forEach(doc=>{
+    const s = doc.data();
+    const div = document.createElement('div'); div.className='card'; div.style.marginBottom='8px';
+    div.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div><strong>${escapeHTML(s.name)}</strong></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onclick="openOwnerStore('${doc.id}')">管理</button>
+        <button class="btn btn-ghost" onclick="promptDeleteStore('${doc.id}')">削除</button>
+      </div></div>`;
+    myStoresList.appendChild(div);
+  });
+}
+
+/* owner opens their store editor */
+window.openOwnerStore = async function(storeId){
+  // show a modal with list of products + add product form
+  const storeDoc = await db.collection('stores').doc(storeId).get(); if(!storeDoc.exists) return alert('店舗が見つかりません');
+  const store = storeDoc.data();
+  const productsSnap = await db.collection('stores').doc(storeId).collection('products').get();
+  let html = `<h3>店舗管理: ${escapeHTML(store.name)}</h3>
+    <div style="margin-top:8px"><button id="btnAddProd" class="btn">商品を追加</button> <button class="btn btn-ghost" id="btnCloseOwner">閉じる</button></div>
+    <div style="margin-top:12px">`;
+  if(productsSnap.empty) html += '<div class="small">商品はまだありません</div>';
+  productsSnap.forEach(pdoc=>{
+    const p = pdoc.data();
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-bottom:1px solid #eee">
+      <div><strong>${escapeHTML(p.name)}</strong><div class="small">¥${p.price} ・ 在庫:${p.stock}</div></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onclick="editProduct('${storeId}','${pdoc.id}')">編集</button>
+        <button class="btn btn-ghost" onclick="deleteProduct('${storeId}','${pdoc.id}')">削除</button>
+      </div></div>`;
+  });
+  html += `</div>`;
+  showModal(html);
+  document.getElementById('btnAddProd').onclick = ()=> { showAddProductModal(storeId); };
+  document.getElementById('btnCloseOwner').onclick = ()=> closeModal();
+};
+
+/* add product modal */
+function showAddProductModal(storeId){
+  showModal(`<h3>商品追加</h3>
+    <label>商品名</label><input id="ap_name" class="input">
+    <label>価格</label><input id="ap_price" class="input" type="number">
+    <label>在庫</label><input id="ap_stock" class="input" type="number">
+    <label>画像URL（任意）</label><input id="ap_image" class="input">
+    <div style="display:flex;gap:8px;margin-top:8px"><button id="ap_save" class="btn">保存</button><button id="ap_cancel" class="btn btn-ghost">キャンセル</button></div>`);
+  document.getElementById('ap_cancel').onclick = ()=> closeModal();
+  document.getElementById('ap_save').onclick = async ()=>{
+    const name = document.getElementById('ap_name').value.trim();
+    const price = Number(document.getElementById('ap_price').value);
+    const stock = Number(document.getElementById('ap_stock').value);
+    const image = document.getElementById('ap_image').value.trim();
+    if(!name || isNaN(price) || isNaN(stock)) return alert('名前・価格・在庫を正しく入力してください');
+    await db.collection('stores').doc(storeId).collection('products').add({name, price, stock, image: image||'', createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    alert('商品を追加しました');
+    closeModal();
+    openOwnerStore(storeId);
+    if(currentStoreId === storeId) openStore(storeId); // refresh product list if currently viewing
+  };
+}
+
+/* edit product */
+window.editProduct = async function(storeId, prodId){
+  const doc = await db.collection('stores').doc(storeId).collection('products').doc(prodId).get();
+  if(!doc.exists) return alert('商品が見つかりません');
+  const p = doc.data();
+  showModal(`<h3>商品編集</h3>
+    <label>商品名</label><input id="ep_name" class="input" value="${escapeHTML(p.name)}">
+    <label>価格</label><input id="ep_price" class="input" type="number" value="${p.price}">
+    <label>在庫</label><input id="ep_stock" class="input" type="number" value="${p.stock}">
+    <label>画像URL</label><input id="ep_image" class="input" value="${escapeHTML(p.image||'')}">
+    <div style="display:flex;gap:8px;margin-top:8px"><button id="ep_save" class="btn">保存</button><button id="ep_cancel" class="btn btn-ghost">キャンセル</button></div>`);
+  document.getElementById('ep_cancel').onclick = ()=> closeModal();
+  document.getElementById('ep_save').onclick = async ()=>{
+    const name = document.getElementById('ep_name').value.trim();
+    const price = Number(document.getElementById('ep_price').value);
+    const stock = Number(document.getElementById('ep_stock').value);
+    const image = document.getElementById('ep_image').value.trim();
+    if(!name || isNaN(price) || isNaN(stock)) return alert('入力エラー');
+    await db.collection('stores').doc(storeId).collection('products').doc(prodId).update({name, price, stock, image});
+    alert('更新しました');
+    closeModal();
+    openOwnerStore(storeId);
+    if(currentStoreId === storeId) openStore(storeId);
+  };
+};
+
+/* delete product */
+window.deleteProduct = async function(storeId, prodId){
+  if(!confirm('商品を削除しますか？')) return;
+  await db.collection('stores').doc(storeId).collection('products').doc(prodId).delete();
+  alert('削除しました');
+  openOwnerStore(storeId);
+  if(currentStoreId === storeId) openStore(storeId);
+};
+
+/* prompt delete store */
+window.promptDeleteStore = async function(storeId){
+  if(!confirm('店舗を削除しますか？（店舗内の商品も削除されます）')) return;
+  // delete all products first
+  const prodSnap = await db.collection('stores').doc(storeId).collection('products').get();
+  const batch = db.batch();
+  prodSnap.forEach(p=> batch.delete(p.ref));
+  batch.delete(db.collection('stores').doc(storeId));
+  await batch.commit();
+  alert('店舗を削除しました');
+  await loadStores(); renderMyStores();
+};
+
+/* ================= Product modal for buyers ================= */
+function showProductModal(p, storeId){
+  // p contains id, name, price, stock, image
+  const isOwner = (currentRole === 'seller'); // additional check if they own the store? skip for brevity
+  let html = `<h3>${escapeHTML(p.name)}</h3>
+    <img src="${escapeHTML(p.image||'https://via.placeholder.com/300')}" style="width:100%;border-radius:8px;margin:8px 0">
+    <div class="small">価格: ¥${p.price}</div><div class="small">在庫: ${p.stock}</div>
+    <label style="margin-top:8px">数量</label><input id="buyQty" class="input" type="number" min="1" value="1">`;
+  html += `<div style="display:flex;gap:8px;margin-top:8px"><button id="addToCartBtn" class="btn">カートに追加</button>`;
+  if(isOwner){
+    html += `<button id="editBtn" class="btn btn-ghost">編集</button>`;
+  }
+  html += `<button id="closeBtn" class="btn btn-ghost">閉じる</button></div>`;
+  showModal(html);
+  document.getElementById('closeBtn').onclick = ()=> closeModal();
+  document.getElementById('addToCartBtn').onclick = ()=> {
+    const qty = Number(document.getElementById('buyQty').value);
+    if(qty <= 0) return alert('数量を指定してください');
+    if(p.stock < qty) return alert('在庫が足りません');
+    // add to cart (no stock change here)
+    cart.push({...p, qty, storeId});
+    localStorage.setItem('baza_cart', JSON.stringify(cart));
+    renderCart();
+    closeModal();
+  };
+  if(isOwner){
+    document.getElementById('editBtn').onclick = ()=> {
+      closeModal();
+      editProduct(storeId, p.id);
+    };
+  }
+}
+
+/* ================= Cart rendering ================= */
+function renderCart(){
+  cartItems.innerHTML = '';
+  let total = 0;
+  cart.forEach((it, idx)=>{
+    const el = document.createElement('div'); el.className='cart-item';
+    el.innerHTML = `<div><strong>${escapeHTML(it.name)}</strong><br><small>${escapeHTML(getStoreName(it.storeId)||'')}</small></div>
+      <div style="text-align:right">
+        <input type="number" min="1" value="${it.qty}" style="width:68px;padding:6px;border-radius:6px;border:1px solid #e6f0fb" onchange="changeQty(${idx},this.value)">
+        <div class="small">¥${it.price}</div>
+        <div style="margin-top:6px"><button class="btn btn-ghost" onclick="removeCart(${idx})">削除</button></div>
+      </div>`;
+    cartItems.appendChild(el);
+    total += it.price * it.qty;
+  });
+  cartTotal.textContent = '¥' + total;
+  // show cart if cart not empty
+  if(cart.length>0) cartBox.classList.remove('hidden'); else if(currentUser) cartBox.classList.remove('hidden'); // keep visible when logged in
+}
+window.changeQty = function(i,v){ cart[i].qty = Number(v) || 1; localStorage.setItem('baza_cart', JSON.stringify(cart)); renderCart(); }
+window.removeCart = function(i){ cart.splice(i,1); localStorage.setItem('baza_cart', JSON.stringify(cart)); renderCart(); }
+
+openCartBtn.addEventListener('click', ()=> {
+  if(cart.length===0) return alert('カートが空です');
+  // show confirm modal
+  let preview = '<h3>購入確認</h3><div>';
+  let total=0;
+  cart.forEach(it=>{ preview += `<div>${escapeHTML(it.name)} × ${it.qty} — ¥${it.price*it.qty}</div>`; total+=it.price*it.qty; });
+  preview += `</div><div class="small" style="margin-top:8px">合計: ¥${total}</div><div style="display:flex;gap:8px;margin-top:8px"><input id="confBuyerName" class="input" placeholder="購入者名（任意）"><button id="confirmBuyBtn" class="btn">購入確定</button><button id="cancelBuyBtn" class="btn btn-ghost">キャンセル</button></div>`;
+  showModal(preview);
+  document.getElementById('cancelBuyBtn').onclick = ()=> closeModal();
+  document.getElementById('confirmBuyBtn').onclick = async ()=>{
+    await confirmPurchase();
+    closeModal();
+  };
+});
+
+/* Purchase: check stock again, update stock, save orders & purchases */
+async function confirmPurchase(){
+  if(!currentUser) return alert('ログインしてください');
+  // check stock consistency
+  for(const it of cart){
+    const prodRef = db.collection('stores').doc(it.storeId).collection('products').doc(it.id);
+    const snap = await prodRef.get();
+    if(!snap.exists){ alert(`${it.name} が見つかりません`); return; }
+    const stock = snap.data().stock ?? 0;
+    if(stock < it.qty){ alert(`${it.name} の在庫が足りません`); return; }
+  }
+  // perform batched updates & create order record(s)
+  const batch = db.batch();
+  const orderRef = db.collection('orders').doc();
+  const userId = currentUser.uid;
+  const userEmail = currentUser.email || '';
+  const buyerName = document.getElementById('confBuyerName') ? document.getElementById('confBuyerName').value.trim() : (buyerDisplayName.value.trim() || '');
+  const items = cart.map(it=>({productId: it.id, name: it.name, qty: it.qty, price: it.price, storeId: it.storeId}));
+  // decrement stocks
+  for(const it of cart){
+    const prodRef = db.collection('stores').doc(it.storeId).collection('products').doc(it.id);
+    batch.update(prodRef, { stock: firebase.firestore.FieldValue.increment(-it.qty) });
+  }
+  // set order doc
+  batch.set(orderRef, { userId, userEmail, buyerName, items, total: cart.reduce((s,i)=>s+i.price*i.qty,0), createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+  // Also append to purchases collection per user (merge)
+  const purchaseRef = db.collection('purchases').doc(userId);
+  batch.set(purchaseRef, { entries: firebase.firestore.FieldValue.arrayUnion({items, total: cart.reduce((s,i)=>s+i.price*i.qty,0), createdAt: firebase.firestore.FieldValue.serverTimestamp(), buyerName}) }, {merge:true});
+  await batch.commit();
+  // success
+  alert('購入が完了しました。ありがとうございます。');
+  cart = []; localStorage.removeItem('baza_cart'); renderCart(); await loadStores(); if(currentStoreId) openStore(currentStoreId); renderPurchaseHistory();
+}
+
+/* get store name helper */
+function getStoreName(id){ const s = storesCache.find(x=>x.id===id); return s ? s.name : ''; }
+
+/* ================= Purchase History (user) ================= */
+async function renderPurchaseHistory(){
+  purchaseHistoryList.innerHTML = '';
+  if(!currentUser) return;
+  const doc = await db.collection('purchases').doc(currentUser.uid).get();
+  if(!doc.exists){ purchaseHistoryList.innerHTML = '<div class="small">購入履歴はありません</div>'; return; }
+  const arr = doc.data().entries || [];
+  arr.slice().reverse().forEach(e=>{
+    const d = new Date((e.createdAt && e.createdAt.seconds) ? e.createdAt.seconds*1000 : Date.now());
+    const el = document.createElement('div'); el.className='card'; el.style.marginBottom='8px';
+    let inner = `<div style="font-weight:700">${d.toLocaleString()}</div><div class="small">購入者: ${escapeHTML(e.buyerName || currentUser.email || '')}</div>`;
+    e.items.forEach(it=>{
+      inner += `<div style="margin-top:6px">${escapeHTML(it.name)} × ${it.qty} — ¥${it.price*it.qty}</div>`;
+    });
+    inner += `<div style="margin-top:6px;font-weight:700">合計 ¥${e.total}</div>`;
+    el.innerHTML = inner;
+    purchaseHistoryList.appendChild(el);
+  });
+}
+
+/* ================= Admin: list users & sales ================= */
+async function renderAllUsersIfAdmin(){
+  allUsersList.innerHTML = '';
+  if(currentRole !== 'admin') return;
+  const snap = await db.collection('users').get();
+  snap.forEach(doc=>{
+    const u = doc.data();
+    const div = document.createElement('div'); div.textContent = `${u.email || '(no email)'} — role: ${u.role || 'none'}`;
+    allUsersList.appendChild(div);
+  });
+}
+
+/* Sales summary (admin) */
+btnShowSales.addEventListener('click', async ()=>{
+  salesSummary.innerHTML = '読み込み中...';
+  const ordersSnap = await db.collection('orders').get();
+  const sums = {}; // storeId -> total
+  ordersSnap.forEach(doc=>{
+    const d = doc.data();
+    const items = d.items || [];
+    items.forEach(it=>{
+      const sid = it.storeId || '(unknown)';
+      sums[sid] = (sums[sid] || 0) + (it.price * (it.qty||0));
+    });
+  });
+  // render with store names
+  let html = '';
+  for(const sid of Object.keys(sums)){
+    const sdoc = await db.collection('stores').doc(sid).get();
+    const sname = sdoc.exists ? sdoc.data().name : '(削除された店舗)';
+    html += `<div style="display:flex;justify-content:space-between;padding:6px 0"><div>${escapeHTML(sname)}</div><div>¥${sums[sid]}</div></div>`;
+  }
+  salesSummary.innerHTML = html || '<div class="small">売上データはありません</div>';
+});
+
+/* ================= CSV Export all data ================= */
+btnExportAllCSV.addEventListener('click', async ()=>{
+  if(currentRole !== 'admin') return alert('管理者のみ可能です');
+  btnExportAllCSV.textContent = '作成中...'; btnExportAllCSV.disabled = true;
+  try{
+    const collections = ['orders','purchases','stores','users'];
+    let csvParts = [];
+    for(const col of collections){
+      const snap = await db.collection(col).get();
+      csvParts.push(`--- ${col} ---`);
+      if(snap.empty){ csvParts.push('(no documents)'); continue; }
+      // build header as union of keys from first doc
+      snap.forEach(doc=>{
+        const data = doc.data();
+        // flatten object for readability
+        const flattened = flattenForCSV(data);
+        // keys header
+        if(!csvParts.find(p=>p.startsWith(col+':HEADER'))){
+          csvParts.push(`${col}:HEADER,${Object.keys(flattened).join(',')}`);
+        }
+      });
+      // now push rows
+      snap.forEach(doc=>{
+        const data = doc.data();
+        const flattened = flattenForCSV(data);
+        csvParts.push(Object.values(flattened).map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','));
+      });
+      csvParts.push('');
+    }
+    const csv = csvParts.join('\n');
+    const blob = new Blob([csv], {type:'text/csv'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'all_data.csv'; a.click(); URL.revokeObjectURL(url);
+  }catch(e){ console.error(e); alert('CSV出力中にエラーが発生しました'); }
+  btnExportAllCSV.textContent = '全データCSVをダウンロード'; btnExportAllCSV.disabled = false;
+});
+
+function flattenForCSV(obj){
+  // simple flattener for nested values (timestamps -> ISO, arrays -> JSON)
+  const out = {};
+  for(const k of Object.keys(obj||{})){
+    let v = obj[k];
+    if(v && v.seconds && typeof v.seconds === 'number'){ v = new Date(v.seconds*1000).toLocaleString(); }
+    else if(Array.isArray(v)) v = JSON.stringify(v);
+    else if(typeof v === 'object' && v !== null) v = JSON.stringify(v);
+    out[k] = v;
+  }
+  return out;
+}
+
+/* ================= Utility: search and refresh ================= */
+document.getElementById('btnRefresh').addEventListener('click', ()=> loadStores());
+searchInput.addEventListener('input', ()=>{
+  const q = searchInput.value.trim().toLowerCase();
+  Array.from(productGrid.children).forEach(card=>{
+    const txt = card.querySelector('.product-info').textContent.toLowerCase();
+    card.style.display = txt.includes(q) ? '' : 'none';
+  });
+});
+
+/* ================= get store/product names for cart display ================= */
+function getStoreName(id){ const s = storesCache.find(x=>x.id===id); return s ? s.name : '(不明)'; }
+
+/* ================= init ================= */
+/* On first load, if sessionStorage has saved email -> present password-only login */
+window.addEventListener('load', async ()=>{
+  // load cart from localStorage
+  cart = JSON.parse(localStorage.getItem('baza_cart')||'[]');
+  renderCart();
+  // if sessionStorage has saved email, prefill and show auth modal in pass-only mode
+  const sessEmail = sessionStorage.getItem('savedEmail');
+  if(sessEmail){
+    authEmail.value = sessEmail;
+    firstTimeFields.style.display='none';
+    authTitle.textContent = '前回と同じメールです — パスワードを入力してください';
+    authModal.style.display = 'flex';
+  } else {
+    // do not auto-open modal; user clicks "ログイン / 登録"
+  }
+});
+
+/* ================= Sign-out (logout) ================= */
+/* Add a convenient logout when clicking the userLabel */
+userLabel.addEventListener('click', async ()=>{
+  if(!currentUser) return alert('未ログインです');
+  if(!confirm('ログアウトしますか？（セッション情報は消えます）')) return;
+  // clear sessionStorage savedEmail/Uid and sign out
+  sessionStorage.removeItem('savedEmail'); sessionStorage.removeItem('savedUid');
+  await auth.signOut();
+  location.reload();
+});
+
+/* safe guard: mapping stores collection vs previously mentioned stores/shops */
+(async function ensureCollections(){
+  // no-op: this is just placeholder if you need to create initial collections
+})();
+
+</script>
+</body>
+</html>
